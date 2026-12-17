@@ -89,6 +89,7 @@ export async function handleApiRequest(req, res, urlObj) {
       const books = db.prepare(`
         SELECT
           b.book_id,
+          (SELECT COUNT(*) FROM borrow_records br WHERE br.book_id = b.book_id) AS borrow_count,
           b.isbn,
           b.title,
           b.author,

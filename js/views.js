@@ -25,7 +25,7 @@ export function isOverdue(dueIso) {
 
 export function renderStatusBadge(status) {
   if (status === 'available') {
-    return `<span class="status-badge available"><span class="dot"></span>ว่าง • สามารถยืมได้</span>`;
+    return `<span class="status-badge available"><span class="dot"></span>ว่าง</span>`;
   }
   if (status === 'borrowed') {
     return `<span class="status-badge borrowed"><span class="dot"></span>ถูกยืมแล้ว</span>`;
@@ -33,210 +33,197 @@ export function renderStatusBadge(status) {
   return `<span class="status-badge returned"><span class="dot"></span>คืนแล้ว</span>`;
 }
 
+function renderCover(book) {
+  return `
+    <span class="book-cover" style="--cover: ${escapeHtml(book.cover_color || '#1f4e79')}" aria-hidden="true">
+      <span class="cover-title">${escapeHtml(book.title)}</span>
+      <span class="cover-author">${escapeHtml(book.author)}</span>
+    </span>
+  `;
+}
+
 export function renderBookCard(book, { actionHtml = '' } = {}) {
-  const shortCat = escapeHtml((book.category || 'หนังสือ').slice(0, 8));
   return `
     <article class="book-card">
-      <div class="book-cover" style="background: ${escapeHtml(book.cover_color || '#2563eb')}">
-        <span>📖</span>
-        <small>${shortCat}</small>
-      </div>
-      <div class="book-body">
-        <div class="book-title">${escapeHtml(book.title)}</div>
-        <div class="book-meta">ผู้แต่ง: ${escapeHtml(book.author)} • หมวด: ${escapeHtml(book.category)}</div>
-        <div class="book-isbn">ISBN: ${escapeHtml(book.isbn)}</div>
-        <div class="book-footer">
-          ${renderStatusBadge(book.status)}
-          ${actionHtml}
-        </div>
+      <button class="book-link" data-action="open-book" data-book-id="${book.book_id}">
+        ${renderCover(book)}
+        <span class="book-title">${escapeHtml(book.title)}</span>
+        <span class="book-meta">${escapeHtml(book.author)}</span>
+      </button>
+      <div class="book-footer">
+        ${renderStatusBadge(book.status)}
+        ${actionHtml}
       </div>
     </article>
   `;
 }
 
+function renderShelf(title, books, browse) {
+  if (!books.length) return '';
+  return `
+    <section class="block">
+      <div class="section-header">
+        <h2 class="section-title">${title}</h2>
+        <button class="link-btn" data-browse="${escapeHtml(browse)}">ดูทั้งหมด</button>
+      </div>
+      <div class="shelf">${books.map((book) => renderBookCard(book)).join('')}</div>
+    </section>
+  `;
+}
+
 // 2.2.3 Home Screen
 export function renderHomeView(state) {
-  const { overview, user } = state;
+  const { overview, user, allBooks } = state;
   const stats = overview?.stats || { totalBooks: 0, availableBooks: 0, borrowedBooks: 0, totalMembers: 0 };
-  const recentBooks = overview?.recentBooks || [];
-
-  let heroAction = `
-    <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
-      <button class="btn btn-sm" style="background:#fff; color:#1d4ed8;" data-nav="auth" data-auth-tab="login">เข้าสู่ระบบสมาชิก</button>
-      <button class="btn btn-sm" style="background:rgba(255,255,255,0.2); color:#fff;" data-nav="auth" data-auth-tab="register">สมัครสมาชิก</button>
-    </div>
-  `;
-
-  if (user?.role === 'member') {
-    heroAction = `
-      <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
-        <button class="btn btn-sm" style="background:#fff; color:#1d4ed8;" data-nav="books">เลือกยืมหนังสือ</button>
-        <button class="btn btn-sm" style="background:rgba(255,255,255,0.2); color:#fff;" data-nav="return">คืนหนังสือ</button>
-      </div>
-    `;
-  } else if (user?.role === 'admin') {
-    heroAction = `
-      <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
-        <button class="btn btn-sm" style="background:#fff; color:#6d28d9;" data-nav="admin">เข้าสู่ระบบผู้ดูแล</button>
-      </div>
-    `;
-  }
-
-  const greeting = user
-    ? `สวัสดีคุณ ${escapeHtml(user.full_name)}`
-    : 'ระบบยืม-คืนหนังสือบนอุปกรณ์เคลื่อนที่';
+  const available = allBooks.filter((b) => b.status === 'available');
+  const popular = [...allBooks].sort((a, b) => b.borrow_count - a.borrow_count || b.book_id - a.book_id).slice(0, 6);
+  const categories = [...new Set(allBooks.map((b) => b.category))];
+  const featured = available.slice(0, 3);
 
   return `
-    <section class="hero-card ${user?.role === 'admin' ? 'admin-hero' : ''}">
-      <span class="hero-badge">${user?.role === 'admin' ? 'โหมดผู้ดูแลระบบ' : 'Mobile Library Web App'}</span>
-      <h1 class="hero-title">${greeting}</h1>
-      <p class="hero-desc">ค้นหาหนังสือ ตรวจสอบสถานะว่าง/ถูกยืม ยืม-คืนออนไลน์ และดูประวัติผ่านสมาร์ตโฟนได้ทันที</p>
-      ${heroAction}
-    </section>
+    <h1 class="sr-only">ห้องสมุดพกพา ${user ? `สวัสดีคุณ ${escapeHtml(user.full_name)}` : ''}</h1>
 
-    <section class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-label">หนังสือทั้งหมด</div>
-        <div class="stat-value primary">${stats.totalBooks}</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">ว่าง (สามารถยืมได้)</div>
-        <div class="stat-value success">${stats.availableBooks}</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">ถูกยืมอยู่</div>
-        <div class="stat-value warning">${stats.borrowedBooks}</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">สมาชิกในระบบ</div>
-        <div class="stat-value purple">${stats.totalMembers}</div>
-      </div>
-    </section>
-
-    <div class="section-header">
-      <h2 class="section-title">เมนูใช้งานด่วน</h2>
+    <div class="banner-row">
+      ${featured
+        .map(
+          (book) => `
+        <button class="banner" style="--cover: ${escapeHtml(book.cover_color || '#1f4e79')}" data-action="open-book" data-book-id="${book.book_id}">
+          <span class="banner-text">
+            <span class="banner-title">${escapeHtml(book.title)}</span>
+            <span class="banner-desc">${escapeHtml(book.description)}</span>
+            <span class="banner-cta">ว่างพร้อมให้ยืม</span>
+          </span>
+          ${renderCover(book)}
+        </button>
+      `
+        )
+        .join('')}
     </div>
-    <section class="quick-grid">
-      <button class="quick-card" data-nav="books">
-        <span class="quick-icon blue">📚</span>
-        <div>
-          <span class="quick-label">รายการหนังสือ</span>
-          <span class="quick-sub">ค้นหา & ดูสถานะว่าง/ถูกยืม</span>
-        </div>
-      </button>
-      <button class="quick-card" data-nav="borrow">
-        <span class="quick-icon green">📥</span>
-        <div>
-          <span class="quick-label">ยืมหนังสือ</span>
-          <span class="quick-sub">เลือกเล่มและกำหนดวันคืน</span>
-        </div>
-      </button>
-      <button class="quick-card" data-nav="return">
-        <span class="quick-icon amber">📤</span>
-        <div>
-          <span class="quick-label">คืนหนังสือ</span>
-          <span class="quick-sub">แจ้งคืนหนังสือที่กำลังยืม</span>
-        </div>
-      </button>
-      <button class="quick-card" data-nav="history">
-        <span class="quick-icon purple">🕒</span>
-        <div>
-          <span class="quick-label">ประวัติยืม-คืน</span>
-          <span class="quick-sub">ตรวจสอบรายการย้อนหลัง</span>
-        </div>
-      </button>
-      <button class="quick-card" data-nav="auth" data-auth-tab="admin">
-        <span class="quick-icon purple">🛡️</span>
-        <div>
-          <span class="quick-label">ผู้ดูแลระบบ</span>
-          <span class="quick-sub">สมาชิก / เพิ่มหนังสือ / รายการยืม</span>
-        </div>
-      </button>
-      <button class="quick-card" data-nav="dbinfo">
-        <span class="quick-icon blue">🗄️</span>
-        <div>
-          <span class="quick-label">ER-Diagram & DB</span>
-          <span class="quick-sub">โครงสร้าง 4 ตาราง (PK/FK)</span>
-        </div>
-      </button>
+
+    <div class="stats-line">
+      <span>หนังสือ <b>${stats.totalBooks}</b> เล่ม</span>
+      <span>ว่าง <b class="ok">${stats.availableBooks}</b></span>
+      <span>ถูกยืม <b class="busy">${stats.borrowedBooks}</b></span>
+      <span>สมาชิก <b>${stats.totalMembers}</b> คน</span>
+    </div>
+
+    <div class="chip-row">
+      ${categories.map((c) => `<button class="chip" data-browse="category:${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('')}
+    </div>
+
+    ${renderShelf('มาใหม่', allBooks.slice(0, 8), 'status:all')}
+
+    <section class="block">
+      <div class="section-header"><h2 class="section-title">ยืมบ่อยที่สุด</h2></div>
+      <ol class="rank-list">
+        ${popular
+          .map(
+            (book, i) => `
+          <li>
+            <button class="rank-item" data-action="open-book" data-book-id="${book.book_id}">
+              <span class="rank-no">${i + 1}</span>
+              ${renderCover(book)}
+              <span class="rank-text">
+                <span class="book-title">${escapeHtml(book.title)}</span>
+                <span class="book-meta">${escapeHtml(book.author)}</span>
+                <span class="book-meta">${escapeHtml(book.category)}, ยืมแล้ว ${book.borrow_count} ครั้ง</span>
+              </span>
+            </button>
+          </li>
+        `
+          )
+          .join('')}
+      </ol>
     </section>
 
-    <div class="section-header">
-      <h2 class="section-title">หนังสือแนะนำล่าสุด</h2>
-      <button class="link-btn" data-nav="books">ดูทั้งหมด →</button>
-    </div>
-    ${recentBooks
-      .map((book) => {
-        const actionBtn =
-          book.status === 'available'
-            ? `<button class="btn btn-primary btn-sm" data-action="go-borrow" data-book-id="${book.book_id}">ยืมเล่มนี้</button>`
-            : `<button class="btn btn-outline btn-sm" disabled>ไม่ว่าง</button>`;
-        return renderBookCard(book, { actionHtml: actionBtn });
-      })
-      .join('')}
+    ${renderShelf('ว่างให้ยืมตอนนี้', available, 'status:available')}
+  `;
+}
+
+export function renderBookView(state) {
+  const { allBooks, detailBookId, user } = state;
+  const book = allBooks.find((b) => b.book_id === Number(detailBookId));
+  if (!book) {
+    return `<div class="empty-state"><p>ไม่พบหนังสือเล่มนี้</p><button class="btn btn-primary" data-nav="books">ดูหนังสือทั้งหมด</button></div>`;
+  }
+
+  let action = '';
+  if (user?.role !== 'admin') {
+    action =
+      book.status === 'available'
+        ? `<button class="btn btn-primary btn-lg" data-action="go-borrow" data-book-id="${book.book_id}">ยืมหนังสือ</button>`
+        : `<button class="btn btn-outline btn-lg" disabled>ถูกยืมแล้ว</button>`;
+  }
+
+  return `
+    <article class="detail">
+      <div class="detail-head">
+        ${renderCover(book)}
+        <div class="detail-info">
+          <h1>${escapeHtml(book.title)}</h1>
+          <p class="book-meta">${escapeHtml(book.author)}</p>
+          ${renderStatusBadge(book.status)}
+          <div class="detail-action">${action}</div>
+        </div>
+      </div>
+      <h2 class="section-title">เรื่องย่อ</h2>
+      <p class="detail-desc">${escapeHtml(book.description || 'ยังไม่มีรายละเอียดของหนังสือเล่มนี้')}</p>
+      <dl class="detail-facts">
+        <dt>หมวดหมู่</dt><dd>${escapeHtml(book.category)}</dd>
+        <dt>ISBN</dt><dd>${escapeHtml(book.isbn)}</dd>
+        <dt>ยืมแล้ว</dt><dd>${book.borrow_count} ครั้ง</dd>
+        <dt>เพิ่มโดย</dt><dd>${escapeHtml(book.added_by_name)}</dd>
+      </dl>
+    </article>
+    ${renderShelf(
+      'เรื่องอื่นที่น่าสนใจ',
+      allBooks.filter((b) => b.book_id !== book.book_id).slice(0, 8),
+      'status:all'
+    )}
   `;
 }
 
 // 2.2.6 & 2.2.7 Book Catalog Screen
 export function renderBooksView(state) {
   const { books, categories, bookFilters, user } = state;
+  const chip = (attr, value, label, active) =>
+    `<button class="chip ${active ? 'active' : ''}" ${attr}="${escapeHtml(value)}" aria-pressed="${active}">${escapeHtml(label)}</button>`;
 
   return `
-    <div class="section-header" style="margin-top:0;">
-      <h2 class="section-title">รายการหนังสือทั้งหมด (${books.length})</h2>
-    </div>
+    <h1 class="page-title">หนังสือทั้งหมด <small>${books.length} เล่ม</small></h1>
 
     <div class="search-box">
-      <span>🔍</span>
-      <input
-        id="bookSearchInput"
-        type="search"
-        placeholder="ค้นหาชื่อหนังสือ, ผู้แต่ง, ISBN..."
-        value="${escapeHtml(bookFilters.q)}"
-      />
+      <input id="bookSearchInput" type="search" aria-label="ค้นหาหนังสือ"
+        placeholder="ค้นหาชื่อหนังสือ, ผู้แต่ง, ISBN..." value="${escapeHtml(bookFilters.q)}" />
     </div>
 
     <div class="chip-row">
-      <button class="chip ${bookFilters.status === 'all' ? 'active' : ''}" data-book-status="all">สถานะ: ทั้งหมด</button>
-      <button class="chip ${bookFilters.status === 'available' ? 'active' : ''}" data-book-status="available">ว่าง (ยืมได้)</button>
-      <button class="chip ${bookFilters.status === 'borrowed' ? 'active' : ''}" data-book-status="borrowed">ถูกยืมแล้ว</button>
-    </div>
-
-    <div class="chip-row">
-      <button class="chip ${bookFilters.category === 'all' ? 'active' : ''}" data-book-category="all">ทุกหมวดหมู่</button>
-      ${categories
-        .map(
-          (cat) => `
-          <button class="chip ${bookFilters.category === cat ? 'active' : ''}" data-book-category="${escapeHtml(cat)}">
-            ${escapeHtml(cat)}
-          </button>
-        `
-        )
+      ${[['all', 'ทั้งหมด'], ['available', 'ว่าง (ยืมได้)'], ['borrowed', 'ถูกยืมแล้ว']]
+        .map(([v, l]) => chip('data-book-status', v, l, bookFilters.status === v))
         .join('')}
+    </div>
+    <div class="chip-row">
+      ${chip('data-book-category', 'all', 'ทุกหมวดหมู่', bookFilters.category === 'all')}
+      ${categories.map((c) => chip('data-book-category', c, c, bookFilters.category === c)).join('')}
     </div>
 
     ${
       books.length === 0
         ? `
         <div class="empty-state">
-          <div class="empty-icon">📚</div>
           <p>ไม่พบหนังสือที่ตรงกับเงื่อนไขการค้นหา</p>
           <button class="btn btn-outline btn-sm" id="resetBookFiltersBtn">ล้างตัวกรอง</button>
         </div>
       `
-        : books
+        : `<div class="book-grid">${books
             .map((book) => {
-              let actionBtn = '';
-              if (user?.role === 'admin') {
-                actionBtn = `<span style="font-size:11px; color:var(--text-light);">เพิ่มโดย: ${escapeHtml(book.added_by_name)}</span>`;
-              } else if (book.status === 'available') {
-                actionBtn = `<button class="btn btn-primary btn-sm" data-action="go-borrow" data-book-id="${book.book_id}">ยืมหนังสือ</button>`;
-              } else {
-                actionBtn = `<button class="btn btn-outline btn-sm" disabled>ถูกยืมแล้ว</button>`;
-              }
-              return renderBookCard(book, { actionHtml: actionBtn });
+              const actionHtml =
+                user?.role !== 'admin' && book.status === 'available'
+                  ? `<button class="btn btn-primary btn-sm" data-action="go-borrow" data-book-id="${book.book_id}">ยืม</button>`
+                  : '';
+              return renderBookCard(book, { actionHtml });
             })
-            .join('')
+            .join('')}</div>`
     }
   `;
 }
@@ -248,7 +235,7 @@ export function renderBorrowView(state) {
   if (!user || user.role !== 'member') {
     return `
       <div class="card">
-        <h2 class="section-title" style="margin-bottom:8px;">📥 หน้าจอยืมหนังสือ</h2>
+        <h2 class="section-title" style="margin-bottom:8px;">หน้าจอยืมหนังสือ</h2>
         <p style="font-size:13px; color:var(--text-sub); margin-top:0;">
           กรุณาเข้าสู่ระบบในฐานะสมาชิกก่อนทำการยืมหนังสือ (ผู้ดูแลระบบใช้สำหรับจัดการข้อมูลเท่านั้น)
         </p>
@@ -263,7 +250,6 @@ export function renderBorrowView(state) {
   if (allAvailableBooks.length === 0) {
     return `
       <div class="empty-state">
-        <div class="empty-icon">📭</div>
         <p>ขณะนี้ไม่มีหนังสือว่างให้ยืมในระบบ</p>
         <button class="btn btn-primary btn-sm" data-nav="books">ดูรายการหนังสือทั้งหมด</button>
       </div>
@@ -279,7 +265,7 @@ export function renderBorrowView(state) {
 
   return `
     <div class="section-header" style="margin-top:0;">
-      <h2 class="section-title">📥 หน้าจอยืมหนังสือ</h2>
+      <h2 class="section-title">หน้าจอยืมหนังสือ</h2>
     </div>
 
     <div class="card">
@@ -298,7 +284,10 @@ export function renderBorrowView(state) {
         </select>
       </div>
 
-      ${renderBookCard(chosenBook)}
+      <div class="borrow-pick">
+        ${renderCover(chosenBook)}
+        <div><div class="book-title">${escapeHtml(chosenBook.title)}</div><div class="book-meta">${escapeHtml(chosenBook.author)}</div></div>
+      </div>
 
       <form id="borrowForm">
         <input type="hidden" name="book_id" value="${chosenBook.book_id}" />
@@ -317,7 +306,7 @@ export function renderBorrowView(state) {
           </select>
         </div>
 
-        <div class="card" style="background:var(--primary-soft); border-color:#bfdbfe; padding:10px 12px; font-size:12px;">
+        <div class="due-box">
           <div><strong>วันที่ยืม:</strong> ${todayStr}</div>
           <div style="margin-top:4px;"><strong>กำหนดส่งคืน:</strong> <span id="borrowDuePreview">${formatThaiDate(defaultDue.toISOString())}</span></div>
         </div>
@@ -327,7 +316,7 @@ export function renderBorrowView(state) {
           <textarea class="form-control" id="borrowNoteInput" name="note" placeholder="เช่น ยืมประกอบการเรียนหรือทำรายงาน"></textarea>
         </div>
 
-        <button type="submit" class="btn btn-success btn-block">ยืนยันการยืมหนังสือ</button>
+        <button type="submit" class="btn btn-primary btn-block">ยืนยันการยืมหนังสือ</button>
       </form>
     </div>
   `;
@@ -340,7 +329,7 @@ export function renderReturnView(state) {
   if (!user || user.role !== 'member') {
     return `
       <div class="card">
-        <h2 class="section-title" style="margin-bottom:8px;">📤 หน้าจอคืนหนังสือ</h2>
+        <h2 class="section-title" style="margin-bottom:8px;">หน้าจอคืนหนังสือ</h2>
         <p style="font-size:13px; color:var(--text-sub); margin-top:0;">
           กรุณาเข้าสู่ระบบสมาชิกเพื่อดูรายการหนังสือที่คุณกำลังยืมและกดคืนหนังสือ
         </p>
@@ -351,14 +340,13 @@ export function renderReturnView(state) {
 
   return `
     <div class="section-header" style="margin-top:0;">
-      <h2 class="section-title">📤 คืนหนังสือที่กำลังยืม (${myBorrows.length})</h2>
+      <h2 class="section-title">คืนหนังสือที่กำลังยืม (${myBorrows.length})</h2>
     </div>
 
     ${
       myBorrows.length === 0
         ? `
         <div class="empty-state">
-          <div class="empty-icon">✅</div>
           <p>คุณไม่มีหนังสือที่ค้างส่งคืนในขณะนี้</p>
           <button class="btn btn-primary btn-sm" data-nav="books">เลือกยืมหนังสือ</button>
         </div>
@@ -402,7 +390,7 @@ export function renderHistoryView(state) {
   if (!user || user.role !== 'member') {
     return `
       <div class="card">
-        <h2 class="section-title" style="margin-bottom:8px;">🕒 ประวัติการยืม-คืนหนังสือ</h2>
+        <h2 class="section-title" style="margin-bottom:8px;">ประวัติการยืม-คืนหนังสือ</h2>
         <p style="font-size:13px; color:var(--text-sub); margin-top:0;">
           กรุณาเข้าสู่ระบบสมาชิกเพื่อตรวจสอบประวัติการยืมและคืนหนังสือของคุณ
         </p>
@@ -418,7 +406,7 @@ export function renderHistoryView(state) {
 
   return `
     <div class="section-header" style="margin-top:0;">
-      <h2 class="section-title">🕒 ประวัติการยืม-คืน (${filtered.length})</h2>
+      <h2 class="section-title">ประวัติการยืม-คืน (${filtered.length})</h2>
     </div>
 
     <div class="segmented">
@@ -431,7 +419,6 @@ export function renderHistoryView(state) {
       filtered.length === 0
         ? `
         <div class="empty-state">
-          <div class="empty-icon">📄</div>
           <p>ยังไม่มีประวัติการยืม-คืนในหมวดนี้</p>
         </div>
       `
@@ -467,7 +454,7 @@ export function renderAuthView(state) {
   if (user) {
     return `
       <div class="card">
-        <span class="hero-badge" style="background:var(--primary-soft); color:var(--primary-dark);">
+        <span class="status-badge returned">
           ${user.role === 'admin' ? 'ผู้ดูแลระบบ' : 'สมาชิกห้องสมุด'}
         </span>
         <h2 class="section-title" style="margin:6px 0 4px;">${escapeHtml(user.full_name)}</h2>
@@ -477,7 +464,7 @@ export function renderAuthView(state) {
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           ${
             user.role === 'admin'
-              ? `<button class="btn btn-purple btn-block" data-nav="admin">ไปหน้าผู้ดูแลระบบ</button>`
+              ? `<button class="btn btn-primary btn-block" data-nav="admin">ไปหน้าผู้ดูแลระบบ</button>`
               : `<button class="btn btn-primary btn-block" data-nav="books">ดูรายการหนังสือ</button>`
           }
           <button class="btn btn-danger btn-block" id="logoutBtn">ออกจากระบบ</button>
@@ -497,7 +484,7 @@ export function renderAuthView(state) {
       authTab === 'login'
         ? `
         <div class="card">
-          <h2 class="section-title" style="margin-bottom:12px;">👤 เข้าสู่ระบบสมาชิก</h2>
+          <h2 class="section-title" style="margin-bottom:12px;">เข้าสู่ระบบสมาชิก</h2>
           <form id="memberLoginForm">
             <div class="form-group">
               <label class="form-label" for="loginEmail">อีเมล</label>
@@ -526,7 +513,7 @@ export function renderAuthView(state) {
       authTab === 'register'
         ? `
         <div class="card">
-          <h2 class="section-title" style="margin-bottom:12px;">📝 สมัครสมาชิกใหม่</h2>
+          <h2 class="section-title" style="margin-bottom:12px;">สมัครสมาชิกใหม่</h2>
           <form id="memberRegisterForm">
             <div class="form-group">
               <label class="form-label" for="regFullName">ชื่อ - นามสกุล</label>
@@ -544,7 +531,7 @@ export function renderAuthView(state) {
               <label class="form-label" for="regPassword">รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)</label>
               <input class="form-control" id="regPassword" name="password" type="password" minlength="6" placeholder="กำหนดรหัสผ่าน" required />
             </div>
-            <button type="submit" class="btn btn-success btn-block">ยืนยันการสมัครสมาชิก</button>
+            <button type="submit" class="btn btn-primary btn-block">ยืนยันการสมัครสมาชิก</button>
           </form>
         </div>
       `
@@ -555,7 +542,7 @@ export function renderAuthView(state) {
       authTab === 'admin'
         ? `
         <div class="card">
-          <h2 class="section-title" style="margin-bottom:12px;">🛡️ เข้าสู่ระบบผู้ดูแลระบบ</h2>
+          <h2 class="section-title" style="margin-bottom:12px;">เข้าสู่ระบบผู้ดูแลระบบ</h2>
           <form id="adminLoginForm">
             <div class="form-group">
               <label class="form-label" for="adminUsername">ชื่อผู้ใช้ (Username)</label>
@@ -565,7 +552,7 @@ export function renderAuthView(state) {
               <label class="form-label" for="adminPassword">รหัสผ่าน</label>
               <input class="form-control" id="adminPassword" name="password" type="password" placeholder="กรอกรหัสผ่านผู้ดูแลระบบ" required />
             </div>
-            <button type="submit" class="btn btn-purple btn-block">เข้าสู่ระบบผู้ดูแลระบบ</button>
+            <button type="submit" class="btn btn-primary btn-block">เข้าสู่ระบบผู้ดูแลระบบ</button>
           </form>
 
           <div class="demo-box">
@@ -589,22 +576,22 @@ export function renderAdminView(state) {
   if (!user || user.role !== 'admin') {
     return `
       <div class="card">
-        <h2 class="section-title" style="margin-bottom:8px;">🛡️ ระบบผู้ดูแลระบบ</h2>
+        <h2 class="section-title" style="margin-bottom:8px;">ระบบผู้ดูแลระบบ</h2>
         <p style="font-size:13px; color:var(--text-sub); margin-top:0;">
           ส่วนนี้สำหรับผู้ดูแลระบบในการดูข้อมูลสมาชิก เพิ่มรายการหนังสือ และตรวจสอบหนังสือที่ถูกยืม
         </p>
-        <button class="btn btn-purple btn-block" data-nav="auth" data-auth-tab="admin">ไปหน้าเข้าสู่ระบบผู้ดูแลระบบ</button>
+        <button class="btn btn-primary btn-block" data-nav="auth" data-auth-tab="admin">ไปหน้าเข้าสู่ระบบผู้ดูแลระบบ</button>
       </div>
     `;
   }
 
-  const swatches = ['#2563eb', '#0d9488', '#d97706', '#7c3aed', '#e11d48', '#059669'];
+  const swatches = ['#1f4e79', '#0f6b63', '#9a5b13', '#5b3a8e', '#a52a4a', '#2f6b3a'];
 
   return `
-    <div class="hero-card admin-hero" style="padding:14px 16px;">
-      <span class="hero-badge">${escapeHtml(user.role_title)}</span>
-      <h2 class="hero-title" style="font-size:17px; margin-bottom:2px;">${escapeHtml(user.full_name)}</h2>
-      <p class="hero-desc">จัดการข้อมูลสมาชิก เพิ่มรายการหนังสือ และติดตามหนังสือที่ถูกยืม</p>
+    <div class="admin-head">
+      <p class="book-meta">${escapeHtml(user.role_title)}</p>
+      <h2 class="page-title">${escapeHtml(user.full_name)}</h2>
+      <p class="book-meta">จัดการข้อมูลสมาชิก เพิ่มรายการหนังสือ และติดตามหนังสือที่ถูกยืม</p>
     </div>
 
     <div class="segmented">
@@ -649,7 +636,7 @@ export function renderAdminView(state) {
       adminTab === 'add-book'
         ? `
         <div class="card">
-          <h3 class="section-title" style="margin-bottom:12px;">➕ เพิ่มรายการหนังสือใหม่</h3>
+          <h3 class="section-title" style="margin-bottom:12px;">เพิ่มรายการหนังสือใหม่</h3>
           <form id="adminAddBookForm">
             <div class="form-group">
               <label class="form-label" for="bookIsbn">รหัส ISBN</label>
@@ -689,7 +676,7 @@ export function renderAdminView(state) {
                   .join('')}
               </div>
             </div>
-            <button type="submit" class="btn btn-purple btn-block">บันทึกรายการหนังสือ</button>
+            <button type="submit" class="btn btn-primary btn-block">บันทึกรายการหนังสือ</button>
           </form>
         </div>
       `
@@ -706,7 +693,6 @@ export function renderAdminView(state) {
           adminBorrowedBooks.length === 0
             ? `
             <div class="empty-state">
-              <div class="empty-icon">📚</div>
               <p>ไม่มีหนังสือที่ถูกยืมอยู่ในขณะนี้</p>
             </div>
           `
@@ -752,7 +738,7 @@ export function renderDbInfoView(state) {
 
   return `
     <div class="section-header" style="margin-top:0;">
-      <h2 class="section-title">🗄️ โครงสร้างฐานข้อมูล & ER-Diagram</h2>
+      <h2 class="section-title">โครงสร้างฐานข้อมูล & ER-Diagram</h2>
     </div>
 
     <div class="card" style="font-size:12px; color:var(--text-sub);">

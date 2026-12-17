@@ -9,7 +9,8 @@ import {
   renderHistoryView,
   renderAuthView,
   renderAdminView,
-  renderDbInfoView
+  renderDbInfoView,
+  renderBookView
 } from './views.js';
 
 const state = {
@@ -17,6 +18,8 @@ const state = {
   user: null,
   overview: null,
   books: [],
+  allBooks: [],
+  detailBookId: null,
   categories: [],
   bookFilters: { q: '', category: 'all', status: 'all' },
   allAvailableBooks: [],
@@ -29,7 +32,7 @@ const state = {
   adminMembers: [],
   adminMemberQuery: '',
   adminBorrowedBooks: [],
-  selectedCoverColor: '#2563eb',
+  selectedCoverColor: '#1f4e79',
   dbInfo: null
 };
 
@@ -69,36 +72,47 @@ function renderHeader() {
     `;
     return;
   }
-  const roleClass = state.user.role === 'admin' ? 'admin' : 'member';
-  const label = state.user.role === 'admin' ? '🛡️ ผู้ดูแล' : `👤 ${escapeHtml(state.user.member_code)}`;
+  const label = state.user.role === 'admin' ? 'ผู้ดูแล' : escapeHtml(state.user.member_code);
   headerRight.innerHTML = `
-    <button class="user-pill ${roleClass}" data-nav="auth">${label}</button>
+    <button class="user-pill signed-in" data-nav="auth">${label}</button>
   `;
 }
+
+const ICONS = {
+  home: '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',
+  books: '<path d="M5 4h4v16H5zM11 4h4v16h-4zM17 5l3-.6 2 15-3 .6z"/>',
+  borrow: '<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>',
+  return: '<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',
+  history: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  admin: '<path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z"/>',
+  dbinfo: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 4 14 4 14 0V6M5 12c0 4 14 4 14 0"/>',
+  auth: '<circle cx="12" cy="8" r="4"/><path d="M4 20c2-7 14-7 16 0"/>'
+};
 
 function renderBottomNav() {
   const items =
     state.user?.role === 'admin'
       ? [
-          { id: 'home', icon: '🏠', label: 'หน้าหลัก' },
-          { id: 'books', icon: '📚', label: 'หนังสือ' },
-          { id: 'admin', icon: '🛡️', label: 'ผู้ดูแลระบบ' },
-          { id: 'dbinfo', icon: '🗄️', label: 'ฐานข้อมูล' },
-          { id: 'auth', icon: '👤', label: 'บัญชี' }
+          { id: 'home', label: 'หน้าแรก' },
+          { id: 'books', label: 'หนังสือ' },
+          { id: 'admin', label: 'จัดการระบบ' },
+          { id: 'dbinfo', label: 'ฐานข้อมูล' },
+          { id: 'auth', label: 'บัญชี' }
         ]
       : [
-          { id: 'home', icon: '🏠', label: 'หน้าหลัก' },
-          { id: 'books', icon: '📚', label: 'หนังสือ' },
-          { id: 'borrow', icon: '📥', label: 'ยืมหนังสือ' },
-          { id: 'return', icon: '📤', label: 'คืนหนังสือ' },
-          { id: 'history', icon: '🕒', label: 'ประวัติ' }
+          { id: 'home', label: 'หน้าแรก' },
+          { id: 'books', label: 'หนังสือ' },
+          { id: 'borrow', label: 'ยืม' },
+          { id: 'return', label: 'คืน' },
+          { id: 'history', label: 'ประวัติ' }
         ];
+  const current = state.view === 'book' ? 'books' : state.view;
 
   bottomNav.innerHTML = items
     .map(
       (item) => `
-      <button class="nav-item ${state.view === item.id ? 'active' : ''}" data-nav="${item.id}">
-        <span class="nav-icon">${item.icon}</span>
+      <button class="nav-item ${current === item.id ? 'active' : ''}" data-nav="${item.id}" ${current === item.id ? 'aria-current="page"' : ''}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[item.id]}</svg>
         <span>${item.label}</span>
       </button>
     `
@@ -108,7 +122,12 @@ function renderBottomNav() {
 
 async function loadViewData(view) {
   if (view === 'home') {
-    state.overview = await api.getOverview();
+    const [overview, res] = await Promise.all([api.getOverview(), api.getBooks()]);
+    state.overview = overview;
+    state.allBooks = res.books;
+  } else if (view === 'book') {
+    const res = await api.getBooks();
+    state.allBooks = res.books;
   } else if (view === 'books') {
     const res = await api.getBooks(state.bookFilters);
     state.books = res.books;
@@ -147,6 +166,9 @@ function renderCurrentView() {
 
   let html = '';
   switch (state.view) {
+    case 'book':
+      html = renderBookView(state);
+      break;
     case 'home':
       html = renderHomeView(state);
       break;
@@ -182,6 +204,13 @@ async function navigate(view, options = {}) {
   if (options.authTab) state.authTab = options.authTab;
   if (options.adminTab) state.adminTab = options.adminTab;
   if (options.bookId) state.selectedBorrowBookId = options.bookId;
+  if (options.detailId) state.detailBookId = options.detailId;
+  if (!options.fromHistory) {
+    const entry = { view, detailId: state.detailBookId };
+    if (history.state?.view !== view || history.state?.detailId !== entry.detailId) {
+      history[history.state ? 'pushState' : 'replaceState'](entry, '');
+    }
+  }
 
   renderHeader();
   renderBottomNav();
@@ -190,7 +219,7 @@ async function navigate(view, options = {}) {
   try {
     await loadViewData(view);
     renderCurrentView();
-    appMain.scrollTop = 0;
+    if (!options.keepScroll) window.scrollTo(0, 0);
   } catch (err) {
     showToast(err.message, 'error');
     appMain.innerHTML = `<div class="empty-state"><p>${escapeHtml(err.message)}</p></div>`;
@@ -215,6 +244,11 @@ async function refreshCurrentSearch(inputId, loader) {
   }
 }
 
+window.addEventListener('popstate', (e) => {
+  closeModal();
+  navigate(e.state?.view || 'home', { detailId: e.state?.detailId, fromHistory: true });
+});
+
 // Global Click Delegation
 document.addEventListener('click', async (e) => {
   const navTarget = e.target.closest('[data-nav]');
@@ -226,17 +260,37 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  const openBookBtn = e.target.closest('[data-action="open-book"]');
+  if (openBookBtn) {
+    await navigate('book', { detailId: Number(openBookBtn.dataset.bookId) });
+    return;
+  }
+
+  if (e.target.closest('[data-action="open-search"]')) {
+    await navigate('books');
+    document.getElementById('bookSearchInput')?.focus();
+    return;
+  }
+
+  const browseBtn = e.target.closest('[data-browse]');
+  if (browseBtn) {
+    const [key, value] = browseBtn.dataset.browse.split(':');
+    state.bookFilters = { q: '', category: 'all', status: 'all', [key]: value };
+    await navigate('books');
+    return;
+  }
+
   const bookStatusBtn = e.target.closest('[data-book-status]');
   if (bookStatusBtn) {
     state.bookFilters.status = bookStatusBtn.dataset.bookStatus;
-    await navigate('books');
+    await navigate('books', { keepScroll: true });
     return;
   }
 
   const bookCatBtn = e.target.closest('[data-book-category]');
   if (bookCatBtn) {
     state.bookFilters.category = bookCatBtn.dataset.bookCategory;
-    await navigate('books');
+    await navigate('books', { keepScroll: true });
     return;
   }
 
@@ -269,7 +323,7 @@ document.addEventListener('click', async (e) => {
       </p>
       <div style="display:flex; gap:8px; margin-top:16px;">
         <button class="btn btn-outline btn-block" id="closeModalBtn">ยกเลิก</button>
-        <button class="btn btn-success btn-block" id="executeReturnBtn" data-record-id="${recordId}">ยืนยันคืนหนังสือ</button>
+        <button class="btn btn-primary btn-block" id="executeReturnBtn" data-record-id="${recordId}">ยืนยันคืนหนังสือ</button>
       </div>
     `);
     return;

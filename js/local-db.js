@@ -309,6 +309,7 @@ export function handleLocalApi(path, { method = 'GET', body = null, token = '' }
         const admin = db.admins.find((a) => a.admin_id === b.added_by_admin_id);
         return {
           ...b,
+          borrow_count: db.borrow_records.filter((r) => r.book_id === b.book_id).length,
           added_by_name: admin ? admin.full_name : 'ผู้ดูแลระบบ'
         };
       });

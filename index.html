@@ -2,34 +2,49 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ระบบยืม-คืนหนังสือบนอุปกรณ์เคลื่อนที่ | Mobile Library</title>
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="./css/app.css" />
 </head>
 <body>
-  <div class="desktop-backdrop">
-    <div class="mobile-shell" id="appShell">
-      <!-- Top App Bar -->
-      <header class="app-header">
-        <div class="header-left" id="headerBackArea">
-          <div class="brand-badge" aria-hidden="true">📚</div>
-          <div class="brand-text">
-            <span class="brand-title" id="headerTitle">ห้องสมุดพกพา</span>
-            <span class="brand-subtitle" id="headerSubtitle">ระบบยืม-คืนหนังสือออนไลน์</span>
-          </div>
-        </div>
-        <div class="header-right" id="headerRight"></div>
-      </header>
-
-      <!-- Main Scrollable Content -->
-      <main class="app-main" id="appMain">
-        <div class="loading-box">กำลังโหลดข้อมูล...</div>
-      </main>
-
-      <!-- Bottom Mobile Navigation -->
-      <nav class="bottom-nav" id="bottomNav" aria-label="เมนูหลัก"></nav>
+  <header class="app-header">
+    <div class="wrap header-row">
+      <button class="brand" data-nav="home">ห้องสมุด<b>พกพา</b></button>
+      <nav class="main-nav" id="bottomNav" aria-label="เมนูหลัก"></nav>
+      <div class="header-right">
+        <button class="icon-btn" data-action="open-search" aria-label="ค้นหาหนังสือ">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
+        </button>
+        <div id="headerRight"></div>
+      </div>
     </div>
-  </div>
+  </header>
+
+  <main class="wrap app-main" id="appMain">
+    <div class="loading-box">กำลังโหลดข้อมูล...</div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div>
+        <h2>อ่านและยืม</h2>
+        <button data-nav="books">หนังสือทั้งหมด</button>
+        <button data-nav="borrow">ยืมหนังสือ</button>
+        <button data-nav="return">คืนหนังสือ</button>
+        <button data-nav="history">ประวัติยืม-คืน</button>
+      </div>
+      <div>
+        <h2>เกี่ยวกับระบบ</h2>
+        <button data-nav="auth" data-auth-tab="admin">สำหรับผู้ดูแลระบบ</button>
+        <button data-nav="dbinfo">ฐานข้อมูลและ ER-Diagram</button>
+      </div>
+      <p>ระบบยืม-คืนหนังสือบนอุปกรณ์เคลื่อนที่</p>
+    </div>
+  </footer>
 
   <!-- Modal / Bottom Sheet Container -->
   <div class="modal-backdrop hidden" id="modalBackdrop">
