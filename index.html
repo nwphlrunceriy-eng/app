@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ระบบยืม-คืนหนังสือบนอุปกรณ์เคลื่อนที่ | Mobile Library</title>
+  <link rel="stylesheet" href="./css/app.css" />
+</head>
+<body>
+  <div class="desktop-backdrop">
+    <div class="mobile-shell" id="appShell">
+      <!-- Top App Bar -->
+      <header class="app-header">
+        <div class="header-left" id="headerBackArea">
+          <div class="brand-badge" aria-hidden="true">📚</div>
+          <div class="brand-text">
+            <span class="brand-title" id="headerTitle">ห้องสมุดพกพา</span>
+            <span class="brand-subtitle" id="headerSubtitle">ระบบยืม-คืนหนังสือออนไลน์</span>
+          </div>
+        </div>
+        <div class="header-right" id="headerRight"></div>
+      </header>
+
+      <!-- Main Scrollable Content -->
+      <main class="app-main" id="appMain">
+        <div class="loading-box">กำลังโหลดข้อมูล...</div>
+      </main>
+
+      <!-- Bottom Mobile Navigation -->
+      <nav class="bottom-nav" id="bottomNav" aria-label="เมนูหลัก"></nav>
+    </div>
+  </div>
+
+  <!-- Modal / Bottom Sheet Container -->
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="bottom-sheet" id="modalSheet" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

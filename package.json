@@ -1,0 +1,19 @@
+{
+  "name": "mobile-library-app",
+  "version": "1.0.0",
+  "description": "ระบบการยืมคืนหนังสือบนอุปกรณ์เคลื่อนที่ (Mobile Book Borrowing & Returning Web App)",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "db:init": "node src/db/init.js",
+    "db:reset": "node src/db/init.js --reset"
+  },
+  "keywords": [
+    "library",
+    "borrow-return",
+    "mobile-web-app",
+    "sqlite"
+  ],
+  "license": "MIT"
+}
